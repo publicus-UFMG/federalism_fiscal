@@ -1,0 +1,131 @@
+---
+title: "Gini_script"
+author: "Guilherme Pereira"
+format: html
+editor: visual
+---
+
+```{r}
+
+rm(list = ls())
+
+if (!require("pacman")) install.packages("pacman")
+
+pacman::p_load(
+  readxl,
+  dplyr,
+  tidyr,
+  writexl,
+  openxlsx,
+  data.table,
+  DescTools,
+  rio,
+  janitor,
+  knitr
+)
+
+```
+
+```{r}
+
+# função para calcular gini:
+
+gini_coluna <- function(coluna) {
+  resultado <- DescTools::Gini(coluna,
+                               unbiased = TRUE, # usar só para estados
+                               na.rm = TRUE,
+                               )
+  return(resultado)
+}
+
+# função para calcular a razão 20/20:
+
+r20_20_coluna <- function(coluna){
+  coluna <- coluna[!is.na(coluna)]
+  coluna_ordenada <- sort(coluna)
+  n <- length(coluna)
+  n_20percent <- ceiling(n * 0.2)
+  
+  media_maiores <- mean(tail(coluna_ordenada, n_20percent))
+  media_menores <- mean(head(coluna_ordenada, n_20percent))
+  
+  resultado <- media_maiores / media_menores
+  return(resultado)
+}
+
+# função para calcular o coeficiente de variação:
+
+cv_coluna <- function(coluna){
+  coluna <- coluna[!is.na(coluna)]
+  cv <- sd(coluna) / mean(coluna) * 100
+  return(cv)
+}
+
+```
+
+```{r}
+
+# definir anos:
+
+anos <- 2010:2025
+
+# Selecionar qual per capita quer rodar:
+
+# Brasil estados:
+caminho_percapita_br_estados <- "federalism_helth/02.metadata/per_capita_saude_2010_2025.rds"
+
+# Rodar com o per capita desejado:
+
+dados <- rio::import(caminho_percapita_br_estados, trust = TRUE) |>
+  filter(codigo_ibge != "53") |> # retirar distrito federal
+  select("2010":"2025")
+  
+
+# iniciar data frame para armazenar os resultados:
+
+resultados_df <- data.frame(
+  Ano = integer(),
+  Gini = numeric(),
+  Razao20_20 = numeric(),
+  CV = numeric()
+)
+
+
+  
+```
+
+```{r}
+
+# loop para calcular ano a ano:
+
+for (ano in anos) {
+  nome_coluna <- as.character(ano)
+  if (nome_coluna %in% colnames(dados)) {
+    coluna_vetorizada <- dados %>%
+      dplyr::pull(!!nome_coluna)
+    coluna_vetorizada <- as.numeric(coluna_vetorizada)
+    resultado_gini <- gini_coluna(coluna_vetorizada)
+    resultado_razao20 <- r20_20_coluna(coluna_vetorizada)
+    resultado_cv <- cv_coluna(coluna_vetorizada)
+    nova_linha <- data.frame(
+      Ano = ano,
+      Gini = resultado_gini,
+      Razao20_20 = resultado_razao20,
+      CV = resultado_cv
+    )
+    resultados_df <- rbind(resultados_df, nova_linha)
+    
+  } else {
+    warning(paste("A coluna", nome_coluna, "não foi encontrada no arquivo."))
+  }
+}
+
+# ver resultado final:
+
+print(resultados_df)
+
+# salvar:
+
+rio::export(resultados_df, "federalism_helth/03.output/gini_helth_2010_2025_regional_br.xlsx")
+
+```
