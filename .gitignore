@@ -14,6 +14,16 @@
 .DS_Store
 Thumbs.db
 
+# Source data required by the project scripts
+!federalism_education/01.data/*.xls
+!federalism_education/01.data/*.xlsx
+!federalism_helth/01.data/*.xls
+!federalism_helth/01.data/*.xlsx
+!federalism_socialassistance/01.data/*.xls
+!federalism_socialassistance/01.data/*.xlsx
+!population/01.data/*.xls
+!population/01.data/*.xlsx
+
 # Optional: ignore local outputs
 output/
 results/
